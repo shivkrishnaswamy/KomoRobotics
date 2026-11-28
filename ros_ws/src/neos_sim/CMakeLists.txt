@@ -23,4 +23,10 @@ install(
   DESTINATION lib/${PROJECT_NAME}
 )
 
+# Install the Python evaluation scripts as executables, so `ros2 run neos_sim pose_logger.py` finds them
+install(
+  PROGRAMS scripts/pose_logger.py scripts/plot_runs.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package() # Generates the metadata that makes ROS recognize neos_sim as a package

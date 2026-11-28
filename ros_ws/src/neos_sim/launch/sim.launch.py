@@ -44,11 +44,14 @@ def generate_launch_description():
             '/camera/camera_info@sensor_msgs/msg/CameraInfo[ignition.msgs.CameraInfo', # /camera/camera_info: Camera calibration data
             '/scan@sensor_msgs/msg/LaserScan[ignition.msgs.LaserScan', # /scan: 2D lidar scan
             '/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU', # /imu: orientation, angular velocity, linear acceleration
+            '/ground_truth@nav_msgs/msg/Odometry[ignition.msgs.Odometry', # /ground_truth: true world pose, for evaluation only
         ],
         # Remap Gazebo's /odom and /imu since sim_odometry_noise will add error and covariance, then republish
+        # /ground_truth goes under /sim/ like the other perfect sim-only data, so nothing mistakes it for a real input
         remappings=[
             ('/odom', '/sim/odom_raw'),
             ('/imu', '/sim/imu_raw'),
+            ('/ground_truth', '/sim/ground_truth'),
         ])
 
     # Adds covariance + wheel calibration error / slip so the EKF and SLAM see real-robot-like inputs.

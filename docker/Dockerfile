@@ -41,6 +41,8 @@ RUN apt-get update && apt-get install -y \
     ros-humble-slam-toolbox \
     # colcon build command
     python3-colcon-common-extensions \
+    # Plots the localization evaluation runs (neos_sim/scripts/plot_runs.py)
+    python3-matplotlib python3-numpy \
     # Other useful tools
     bash-completion nano \
     && rm -rf /var/lib/apt/lists/*

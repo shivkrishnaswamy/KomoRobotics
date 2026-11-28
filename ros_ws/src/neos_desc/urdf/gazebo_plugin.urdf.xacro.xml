@@ -56,4 +56,25 @@
     <plugin filename="ignition-gazebo-imu-system" name="ignition::gazebo::systems::Imu"/>
   </gazebo>
 
+  <!-- ===================== GROUND TRUTH POSE ===================== -->
+  <!--
+    Publishes the robot's TRUE pose in the Gazebo world, read straight from the physics engine (no wheel integration,
+    no noise). Used only to evaluate the EKF and SLAM against (neos_sim/scripts/pose_logger.py). Nothing may use it as an
+    input, it does not exist on the real robot.
+
+    It lives on the robot rather than in a world file so it works in any world. Only the odometry topic is bridged
+    (to /sim/ground_truth). The plugin also publishes a pose on a Gazebo TF topic, which is deliberately NOT bridged so
+    it can't compete with the EKF and SLAM transforms.
+  -->
+  <gazebo>
+    <plugin filename="ignition-gazebo-odometry-publisher-system" name="ignition::gazebo::systems::OdometryPublisher">
+      <!-- TOPIC: must match the ros_gz_bridge args in sim.launch.py -->
+      <odom_topic>/ground_truth</odom_topic>
+      <odom_frame>world</odom_frame>           <!-- Pose is in the Gazebo world frame, not odom -->
+      <robot_base_frame>base_link</robot_base_frame>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>2</dimensions>               <!-- Flat floor: x, y, yaw is all the evaluation compares -->
+    </plugin>
+  </gazebo>
+
 </robot>
