@@ -76,6 +76,3 @@ CLAUDE.md
 
 # SLAM map databases and exported maps
 maps/
-
-# Localization evaluation logs and plots (neos_sim/scripts)
-eval/

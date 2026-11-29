@@ -18,7 +18,7 @@ using namespace std;
 
 // +0.02 = odom assumes a wheel radius 2% bigger than the real one and so over-reports distance by 2%.
 // This stays inside slam_toolbox's 0.5 m scan-match window between nodes but adds up enough to need loop closure.
-const double wheelRadiusError = 0.02;
+const double wheelRadiusError = 0.05;
 // +0.04 = odom assumes a track width 4% wider so it under-reports turning by ~2% (combined with the radius error).
 // Without the gyro that is ~7 deg of heading error per full turn; the EKF should mostly remove it.
 const double wheelSeparationError = 0.04;
@@ -33,7 +33,7 @@ const double odomVyStddev = 0.001;   // m/s, very tight since diff drive can't s
 const double odomVyawStddev = 0.05;  // rad/s, loose as turning is where wheels slip most, so the gyro should dominate yaw rate
 
 // Standard deviation for imu angular vel covariance matrix. Must match the noise Gazebo adds in neos_desc/urdf/neos_imu.urdf.xacro.xml
-const double imuGyroStddev = 0.00063; // rad/s, white noise from the datasheet
+const double imuGyroStddev = 0.01; // rad/s, white noise from the datasheet
 
 class SimOdometryNoise : public rclcpp::Node
 {
@@ -102,6 +102,7 @@ class SimOdometryNoise : public rclcpp::Node
       // REP-145: covariance[0] = -1 means "orientation not provided". The EKF doesn't fuse it anyway
       msg->orientation_covariance = {-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
       msg->angular_velocity_covariance = gyroCov; // Add gyro covariance
+      msg->angular_velocity.z *= 1.03;
       imuPub->publish(move(msg));                 // Publish the new imu message
     }
 
