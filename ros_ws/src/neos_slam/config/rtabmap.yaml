@@ -1,7 +1,7 @@
 # RTAB-Map SLAM configuration (rtabmap_slam rtabmap node)
 
 # Builds a map and removes the EKF's long-term drift by recognising places it has seen before (loop closure).
-# Inputs:   /camera/rgbd_image (colour + depth + calibration bundled by camera_sync), /scan_filtered (2D lidar, front arc only),
+# Inputs:   /camera/rgbd_image (colour + depth + calibration bundled by camera_sync), /scan_filtered (2D lidar, front + rear arcs),
 #           odom -> base_link TF (from the EKF, so the IMU + wheel fusion is the motion prior)
 # Outputs:  map -> odom TF, /map (2D occupancy grid), /rtabmap/cloud_map (3D cloud), the map database (.db)
 # Shared by the real robot and the sim. Keep use_sim_time, database_path and mapping/localization mode out of this file,
@@ -17,7 +17,7 @@
 
     # INPUTS: 
     subscribe_rgbd: true      # /camera/rgbd_image from camera_sync
-    subscribe_scan: true      # /scan_filtered so lidar cropped to the front
+    subscribe_scan: true      # /scan_filtered, lidar with the body self-hits removed
     subscribe_depth: false    # Depth comes inside rgbd_image, not on its own
     subscribe_rgb: false
     subscribe_odom_info: false # Only used with RTAB-Map's own odometry nodes, we use the EKF

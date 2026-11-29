@@ -1,17 +1,36 @@
 # Lidar filter chain
 # The lidar is 360 deg but sits in a channel through the bottom of the body that is open at the front and back.
 # Beams that leave sideways hit the channel's inner walls, which move with the robot. Those self-hits corrupt scan
-# matching (they make the robot look like it isn't moving) and leave a ring of fake obstacles in /map. Keeping only the
-# front arc removes them.
+# matching (they make the robot look like it isn't moving) and leave a ring of fake obstacles in /map.
+# Every self-hit lands inside the robot's own footprint, and no real obstacle can be there, so removing all points
+# inside a box around the body removes exactly the wall hits. Rays that leave through either open end pass untouched.
 # Input:  /scan (raw, 360 deg)
-# Output: /scan_filtered (front arc only), used by SLAM and navigation
+# Output: /scan_filtered (front + rear arcs), used by SLAM and navigation
+#
+# What survives, from the channel geometry (half-width 0.22 m, lidar 0.018 m from the front face, 0.52 m from the rear):
+#   front: +-atan(0.22/0.018) = +-85 deg
+#   rear:  180 +- atan(0.22/0.52) = 180 +- 23 deg
+#   total ~216 deg of the 360, sides (~85 to ~157 deg each way) are blind
+# A box is used instead of angle limits because the rear arc wraps across +-180 deg (two pieces at the ends of the
+# scan array, which AngularBoundsFilter can't express), and because it follows the body dims directly: if
+# neos_core's length/width change, update the box, no angles to recompute.
 
 lidar_crop:   # Node name
   ros__parameters:
-    # Angles are in lidar_link: 0 = straight ahead (+x), positive = counter-clockwise (left), negative = right.
     filter1:
-      name: front_crop
-      type: laser_filters/LaserScanAngularBoundsFilter # Keeps the points INSIDE the bounds and crops the scan to that arc
+      name: body_self_hits
+      type: laser_filters/LaserScanBoxFilter # Points inside the box are set to NaN, so the scan keeps all 2160 beams
       params:
-        lower_angle: -1.4835   # rad, -85 deg (right)
-        upper_angle:  1.4835   # rad, +85 deg (left)
+        box_frame: base_link   # Box is in base_link: origin at the center of the body's bottom face, x forward, y left
+        invert: false          # false = remove points INSIDE the box (keep everything outside it)
+        # Body is 0.54 m long (x +-0.27) and 0.60 m wide (y +-0.30), from neos_core.urdf.xacro.xml.
+        # 1 cm margin on each side covers lidar range noise on the wall hits. Costs: an object closer than 1 cm to the
+        # front/rear face is dropped, which is well inside any safety distance anyway.
+        min_x: -0.28
+        max_x:  0.28
+        min_y: -0.31
+        max_y:  0.31
+        # Scan plane is inside the channel (z 0.13 to 0.26 above base_link). Generous z so a slightly tilted
+        # real-world mount still lands inside the box
+        min_z:  0.0
+        max_z:  0.40
