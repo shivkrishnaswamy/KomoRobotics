@@ -31,7 +31,8 @@
   <xacro:property name="cam_res_w"  value="640" />
   <xacro:property name="cam_res_h"  value="400" />
   <xacro:property name="cam_rate"   value="15" />
-  <xacro:property name="cam_near"   value="0.70" />
+  <!-- TEMP (testing): real min depth range is 0.70 m (0.35 m w/ extended disparity). 0.1 m is unrealistically close; revert to 0.70 when done -->
+  <xacro:property name="cam_near"   value="0.1" />
   <xacro:property name="cam_far"    value="30.0" />
   <xacro:property name="camera_color" value="0 0 0 1" />  <!-- black -->
 
