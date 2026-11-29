@@ -166,9 +166,16 @@
         </visual>
       </link>
 
-      <!-- Call button plate, to the right of the door (as seen from the hallway) -->
-      <link name="call_plate">
-        <pose>9.995 -0.9 1.1 0 0 0</pose>
+      <!--
+        Two call button plates, to the right of the door (as seen from the
+        hallway), stacked vertically with a 2 cm gap between them.
+        Button centers: upper at 1250 mm, lower at 990 mm above the floor.
+        Plates are 0.12 m wide x 0.24 m tall, centered on their button.
+        Buttons are 25 mm diameter discs: a cylinder pitched 90 deg so its
+        axis points along x (out of the wall), sitting proud of the plate.
+      -->
+      <link name="call_plate_upper">
+        <pose>9.995 -0.9 1.25 0 0 0</pose>
         <visual name="visual">
           <geometry><box><size>0.01 0.12 0.24</size></box></geometry>
           <material>
@@ -178,15 +185,71 @@
         </visual>
       </link>
 
-      <!-- Glowing call button -->
-      <link name="call_button">
-        <pose>9.99 -0.9 1.1 0 0 0</pose>
+      <link name="call_button_upper">
+        <pose>9.99 -0.9 1.25 0 1.5708 0</pose>
         <visual name="visual">
-          <geometry><box><size>0.01 0.05 0.05</size></box></geometry>
+          <geometry><cylinder><radius>0.0125</radius><length>0.01</length></cylinder></geometry>
           <material>
             <ambient>1 0.6 0.1 1</ambient>
             <diffuse>1 0.6 0.1 1</diffuse>
             <emissive>1 0.6 0.1 1</emissive>
+          </material>
+        </visual>
+      </link>
+
+      <link name="call_plate_lower">
+        <pose>9.995 -0.9 0.99 0 0 0</pose>
+        <visual name="visual">
+          <geometry><box><size>0.01 0.12 0.24</size></box></geometry>
+          <material>
+            <ambient>0.3 0.3 0.32 1</ambient>
+            <diffuse>0.3 0.3 0.32 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <link name="call_button_lower">
+        <pose>9.99 -0.9 0.99 0 1.5708 0</pose>
+        <visual name="visual">
+          <geometry><cylinder><radius>0.0125</radius><length>0.01</length></cylinder></geometry>
+          <material>
+            <ambient>1 0.6 0.1 1</ambient>
+            <diffuse>1 0.6 0.1 1</diffuse>
+            <emissive>1 0.6 0.1 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!--
+      Floor marker in line with the call buttons (y = -0.9), 480 mm back from
+      the buttons' front face (x = 9.985) => center at x = 9.505.
+      A red cross whose intersection marks the exact spot. Visual only, no
+      collision, 1 mm thick and raised 0.5 mm off the floor to avoid
+      z-fighting with the ground plane.
+    -->
+    <model name="button_floor_marker">
+      <static>true</static>
+      <pose>9.505 -0.9 0.0005 0 0 0</pose>
+
+      <!-- Arm along x (points at the buttons) -->
+      <link name="arm_x">
+        <visual name="visual">
+          <geometry><box><size>0.15 0.01 0.001</size></box></geometry>
+          <material>
+            <ambient>0.9 0.1 0.1 1</ambient>
+            <diffuse>0.9 0.1 0.1 1</diffuse>
+          </material>
+        </visual>
+      </link>
+
+      <!-- Arm along y -->
+      <link name="arm_y">
+        <visual name="visual">
+          <geometry><box><size>0.01 0.15 0.001</size></box></geometry>
+          <material>
+            <ambient>0.9 0.1 0.1 1</ambient>
+            <diffuse>0.9 0.1 0.1 1</diffuse>
           </material>
         </visual>
       </link>
