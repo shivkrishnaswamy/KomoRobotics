@@ -1,0 +1,296 @@
+# Nav2 configuration (ROS 2 Humble)
+
+# One top-level section per node started in launch/nav2.launch.py. Each section's key must match that node's name=.
+# Shared by the real robot and the sim. use_sim_time is NOT set here, it comes from the launch arg.
+#
+# Inputs:  /map + map -> odom (SLAM), odom -> base_link + /odometry/filtered (EKF), /scan_filtered (lidar crop)
+# Output:  /cmd_vel
+#
+# Velocity command chain (remapped in the launch file):
+#   controller_server, behavior_server -> /cmd_vel_nav -> velocity_smoother -> /cmd_vel_smoothed -> collision_monitor -> /cmd_vel
+#
+# Robot geometry used below (from neos_desc, base_link = centre of the body's bottom face, on the wheel axis):
+#   front = +0.30 m (camera front face at 0.293), back = -0.27 m, sides = +-0.35 m (outer face of the drive wheels)
+#   If the body or wheels change in neos_core, update every `footprint` / `points` below.
+#
+# Speed limits: the Gazebo DiffDrive caps are 1.0 m/s, 2.0 rad/s, 1.0 m/s^2, 3.0 rad/s^2. Nav2 stays well under them
+# (0.5 m/s, 1.0 rad/s, 0.5 m/s^2) because the robot is ~1 m tall with a narrow wheel base and could tip.
+# controller_server, behavior_server and velocity_smoother must agree with each other.
+
+
+# ======================================== BT NAVIGATOR ========================================
+# Runs the behavior tree (behavior_trees/navigate_to_pose.xml) for each goal. The tree calls the servers below.
+# default_nav_to_pose_bt_xml is set in the launch file because it's an install path.
+bt_navigator:
+  ros__parameters:
+    global_frame: map              # Goals are given in the map frame
+    robot_base_frame: base_link
+    odom_topic: /odometry/filtered # EKF output (Gazebo's /odom is raw and noisy)
+    transform_tolerance: 0.5       # s. Allows for SLAM's map -> odom arriving a little late (RTAB-Map only updates at 1 Hz)
+    bt_loop_duration: 10           # ms between ticks of the tree
+    default_server_timeout: 20     # ms to wait for a server to answer a BT node before failing it
+    # plugin_lib_names is left at Nav2's default list, which contains every BT node our tree uses
+
+
+# ======================================== PLANNER ========================================
+# Finds a path from the robot to the goal on the global costmap. Re-run every second by the BT.
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 20.0  # Hz. Only used to warn if planning is too slow
+    planner_plugins: ["GridBased"]    # Name is referenced as planner_id in the BT
+    GridBased:
+      # Smac 2D: A* on the costmap grid (8-connected). Diff drive can turn in place, so no need for the kinematic Hybrid-A* variant
+      plugin: "nav2_smac_planner/SmacPlanner2D"
+      tolerance: 0.25               # m. If the exact goal is blocked, accept the closest free cell within this distance
+      downsample_costmap: false     # Plan at full 5 cm resolution. Our maps are small enough to not need it
+      downsampling_factor: 1
+      allow_unknown: false          # Only plan through space the map has seen. Safer for a tall robot in a known building
+      max_iterations: 1000000       # Search limit before giving up (-1 = unlimited)
+      max_on_approach_iterations: 1000  # Extra search once within tolerance of the goal
+      max_planning_time: 2.0        # s. Give up after this and let the BT recover
+      cost_travel_multiplier: 2.0   # How strongly paths avoid high-cost cells. Higher = paths stay in the middle of aisles
+      use_final_approach_orientation: false  # Plan to the goal position. RPP rotates to the goal heading at the end
+      smoother:                     # Built-in path smoother. Removes the grid stair-steps so RPP tracks a clean curve
+        max_iterations: 1000
+        w_smooth: 0.3               # Weight on smoothness
+        w_data: 0.2                 # Weight on staying near the original path (so smoothing doesn't cut into obstacles)
+        tolerance: 1.0e-10
+
+
+# ======================================== CONTROLLER ========================================
+# Follows the path at 20 Hz using the local costmap and outputs velocity commands.
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    min_x_velocity_threshold: 0.001   # Odom speeds below these count as zero
+    min_y_velocity_threshold: 0.5     # Diff drive can't move sideways, so y is always ignored
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3            # s the controller may fail in a row before the BT is told FollowPath failed
+
+    # Progress checker: aborts if the robot is "following" but not actually getting anywhere (stuck against something)
+    progress_checker_plugin: "progress_checker"
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5   # m the robot must move...
+      movement_time_allowance: 10.0   # ...within this many seconds
+
+    # Goal checker: decides when the goal is reached
+    goal_checker_plugins: ["general_goal_checker"]
+    general_goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      stateful: true                  # Once the position is reached, only rotate to the heading (don't re-check position)
+      xy_goal_tolerance: 0.25         # m
+      yaw_goal_tolerance: 0.25        # rad (~14 deg)
+
+    controller_plugins: ["FollowPath"]  # Name is referenced as controller_id in the BT
+    FollowPath:
+      # Regulated Pure Pursuit: steers toward a "carrot" point a set distance ahead on the path, and slows down
+      # in tight turns, near obstacles and when approaching the goal
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.5             # m/s cruising speed
+      # Lookahead (how far ahead the carrot is). Short = tracks tightly but wobbles, long = smooth but cuts corners
+      use_velocity_scaled_lookahead_dist: true  # Lookahead = speed * lookahead_time, clamped to the min/max below
+      lookahead_time: 1.5                 # s
+      lookahead_dist: 0.6                 # m, used only if velocity scaling is off
+      min_lookahead_dist: 0.3             # m
+      max_lookahead_dist: 0.9             # m
+      transform_tolerance: 0.1            # s
+      # Slow down in tight turns (smaller radius than this = slower)
+      use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.9  # m
+      regulated_linear_scaling_min_speed: 0.25  # m/s, floor for the turn slowdown
+      # Slow down near obstacles (uses the inflation costs). Must match the inflation layer's cost_scaling_factor
+      use_cost_regulated_linear_velocity_scaling: true
+      cost_scaling_dist: 0.6              # m. Start slowing when an obstacle is closer than this
+      cost_scaling_gain: 1.0
+      inflation_cost_scaling_factor: 3.0  # Same value as inflation_layer.cost_scaling_factor in both costmaps
+      # Approach the goal slowly
+      approach_velocity_scaling_dist: 0.6 # m from the goal where slowing starts
+      min_approach_linear_velocity: 0.05  # m/s
+      # Collision check: project the current command forward and stop if the footprint would hit a lethal cell
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 1.0  # s ahead to check
+      # Rotate in place to face the path before driving (and to the goal heading at the end) instead of driving in an arc
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.785  # rad (45 deg). Rotate in place if the path is more than this far off the heading
+      rotate_to_heading_angular_vel: 1.0  # rad/s
+      max_angular_accel: 1.5              # rad/s^2, same as the velocity smoother
+      # The robot follows paths forwards only. Smac 2D never plans reverse segments anyway. Reversing only happens
+      # in the BackUp recovery (behavior_server). Must be false while use_rotate_to_heading is true
+      allow_reversing: false
+      max_robot_pose_search_dist: 10.0    # m along the path to search for the robot's closest point
+
+
+# ======================================== COSTMAPS ========================================
+# Shared ideas for both costmaps:
+#   - static_layer:   walls from SLAM's /map
+#   - obstacle_layer: what /scan_filtered sees now (marks hits, clears cells the beams pass through)
+#   - inflation_layer: a "keep away" cost gradient around everything, so paths stay off walls
+# The lidar only sees the front +-85 deg, so obstacles at the sides/back are only cleared once the robot turns to face them.
+#
+# To add the depth camera later: add a voxel_layer (nav2_costmap_2d::VoxelLayer) to the local costmap with a
+# /camera/points PointCloud2 source, min_obstacle_height ~0.05 and max_obstacle_height ~1.1 (robot height).
+
+# Global costmap: the whole map, in the map frame. Used by the planner. Lives inside planner_server
+# (nested key is a Nav2 quirk: the costmap is its own node, /global_costmap/global_costmap)
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: map
+      robot_base_frame: base_link
+      update_frequency: 1.0          # Hz. Slow is fine, the map rarely changes
+      publish_frequency: 1.0         # Hz. For RViz
+      transform_tolerance: 0.5       # s. SLAM's map -> odom can lag
+      resolution: 0.05               # m, same as the SLAM map
+      track_unknown_space: true      # Keep unknown cells unknown (planner won't go there since allow_unknown is false)
+      always_send_full_costmap: true
+      footprint: "[[0.30, 0.35], [0.30, -0.35], [-0.27, -0.35], [-0.27, 0.35]]"
+      footprint_padding: 0.02        # m added around the footprint as a safety margin
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true  # Get the last /map even if it was published before we started
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan_filtered      # Never raw /scan, its sideways beams hit the robot's own channel walls
+          data_type: "LaserScan"
+          marking: true              # Add obstacles where beams hit
+          clearing: true             # Remove obstacles where beams pass through
+          max_obstacle_height: 2.0   # m. Scan plane is ~0.26 m, so every hit counts
+          obstacle_max_range: 5.0    # m. Mark hits up to this far
+          obstacle_min_range: 0.0
+          raytrace_max_range: 6.0    # m. Clear up to this far (a bit further than marking so old marks get cleared)
+          raytrace_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # Corner of the footprint is ~0.46 m from base_link. 0.7 m keeps a cost-free lane ~1 m wide down the
+        # middle of the narrowest (2.5 m) warehouse aisle, which the planner prefers
+        inflation_radius: 0.7
+        cost_scaling_factor: 3.0     # How fast cost falls off with distance. Keep in sync with RPP's inflation_cost_scaling_factor
+
+# Local costmap: a 5 x 5 m window that moves with the robot, in the odom frame. Used by the controller and the
+# recoveries. Lives inside controller_server
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      global_frame: odom             # Smooth EKF frame, so the window doesn't jump when SLAM corrects map -> odom
+      robot_base_frame: base_link
+      rolling_window: true           # Window stays centred on the robot
+      width: 5                       # m
+      height: 5                      # m
+      resolution: 0.05
+      update_frequency: 5.0          # Hz. Must keep up with moving obstacles
+      publish_frequency: 2.0
+      transform_tolerance: 0.3
+      always_send_full_costmap: true
+      footprint: "[[0.30, 0.35], [0.30, -0.35], [-0.27, -0.35], [-0.27, 0.35]]"
+      footprint_padding: 0.02
+      # Live sensor data only, no SLAM map: the controller and recoveries react to what the lidar sees now.
+      # Walls behind the robot only appear once the rear lidar arc sees them, and the rear corners (outside the
+      # front +-85 deg and rear +-20 deg arcs) stay blind, so BackUp can't detect anything there
+      plugins: ["obstacle_layer", "inflation_layer"]
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan_filtered
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+          max_obstacle_height: 2.0
+          obstacle_max_range: 2.5    # m. Window is 5 m wide, so 2.5 m reaches its edge
+          obstacle_min_range: 0.0
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.7
+        cost_scaling_factor: 3.0
+
+
+# ======================================== BEHAVIORS (RECOVERIES) ========================================
+# Actions the behavior tree runs when the robot is stuck. Distances/durations are set per call in the BT XML.
+# Each one checks its motion for collisions against the local costmap before and while moving.
+behavior_server:
+  ros__parameters:
+    costmap_topic: local_costmap/costmap_raw        # Published by the local costmap inside controller_server
+    footprint_topic: local_costmap/published_footprint
+    cycle_frequency: 10.0                           # Hz
+    behavior_plugins: ["spin", "backup", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"                 # Rotate in place. Also sweeps the front-only lidar across the sides
+    backup:
+      plugin: "nav2_behaviors/BackUp"               # Drive straight backwards. Only the rear lidar arc protects it (no map in the local costmap)
+    wait:
+      plugin: "nav2_behaviors/Wait"                 # Do nothing for a while (e.g. a person walking past)
+    global_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    simulate_ahead_time: 2.0                        # s of motion checked for collisions before moving
+    max_rotational_vel: 1.0                         # rad/s, same as the controller and smoother
+    min_rotational_vel: 0.4                         # rad/s, so the spin doesn't stall from friction
+    rotational_acc_lim: 1.5                         # rad/s^2, same as the smoother
+
+
+# ======================================== VELOCITY SMOOTHER ========================================
+# Limits velocity and acceleration of every command (controller and recoveries) so the tall robot doesn't jerk or tip.
+# Input /cmd_vel_nav, output /cmd_vel_smoothed (goes to the collision monitor)
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0          # Hz, same as the controller
+    scale_velocities: false            # Limit each axis on its own (true would keep the turning radius when limiting)
+    feedback: "OPEN_LOOP"              # Base the next command on the last command sent. CLOSED_LOOP would use odometry
+    max_velocity: [0.5, 0.0, 1.0]      # [x m/s, y m/s, yaw rad/s]. y is 0, diff drive can't move sideways
+    min_velocity: [-0.3, 0.0, -1.0]    # Negative x allows the BackUp recovery
+    max_accel: [0.5, 0.0, 1.5]         # [m/s^2, m/s^2, rad/s^2]. Half the DiffDrive limit, gentle for a tall robot
+    max_decel: [-0.5, 0.0, -1.5]
+    odom_topic: /odometry/filtered     # Only used with CLOSED_LOOP
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0] # Commands smaller than this become 0
+    velocity_timeout: 1.0              # s. If no new command arrives for this long, ramp down to a stop
+
+
+# ======================================== COLLISION MONITOR ========================================
+# Last check before /cmd_vel, independent of the costmaps: reads the lidar directly, so it still works if the planner
+# or controller misbehaves. Input /cmd_vel_smoothed, output /cmd_vel.
+#
+# Zones use "approach" and "slowdown", not "stop": a stop zone zeroes ALL motion (including turning and reversing away)
+# whenever something is inside it, which would freeze the robot when it ends up close to a wall. "approach" instead
+# simulates the robot's footprint along its current command and only slows it so it never gets closer than
+# time_before_collision to a hit, so moving away from an obstacle is always allowed.
+# The lidar only covers the front, so these zones can't protect the robot while it reverses.
+collision_monitor:
+  ros__parameters:
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    transform_tolerance: 0.5
+    source_timeout: 1.0              # s. If the lidar stops publishing for this long, the robot is stopped
+    stop_pub_timeout: 2.0            # s to keep publishing zero after a stop
+    polygons: ["FootprintApproach", "FrontSlowdown"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      points: [0.30, 0.35, 0.30, -0.35, -0.27, -0.35, -0.27, 0.35]  # The footprint as flat [x1, y1, x2, y2, ...]
+      time_before_collision: 1.2     # s. At 0.5 m/s the robot starts braking ~0.6 m before a hit
+      simulation_time_step: 0.1      # s between simulated footprint positions
+      max_points: 3                  # Up to this many lidar points may be in the way before acting (filters noise)
+      visualize: true
+      polygon_pub_topic: "collision_monitor/footprint_approach"  # Show in RViz as a PolygonStamped
+    FrontSlowdown:
+      type: "polygon"
+      action_type: "slowdown"
+      points: [0.90, 0.40, 0.90, -0.40, 0.30, -0.40, 0.30, 0.40]   # 0.6 m deep box in front of the robot, slightly wider than it
+      slowdown_ratio: 0.4            # Scale the command to 40% while something is inside
+      max_points: 3
+      visualize: true
+      polygon_pub_topic: "collision_monitor/front_slowdown"
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "/scan_filtered"

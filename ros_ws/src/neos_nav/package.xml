@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>neos_nav</name>
+  <version>0.0.1</version>
+  <description>Neos navigation (Nav2)</description>
+  <maintainer email="help@unemployed.com">you</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>launch_ros</exec_depend>
+
+  <!-- Nav2 servers started one by one from launch/nav2.launch.py (no nav2_bringup) -->
+  <exec_depend>nav2_lifecycle_manager</exec_depend>  <!-- Starts the servers below in order and keeps them healthy -->
+  <exec_depend>nav2_planner</exec_depend>            <!-- Planner server: finds a path on the global costmap -->
+  <exec_depend>nav2_controller</exec_depend>         <!-- Controller server: follows the path using the local costmap, outputs velocities -->
+  <exec_depend>nav2_behaviors</exec_depend>          <!-- Behavior server: recoveries (spin, back up, wait) -->
+  <exec_depend>nav2_bt_navigator</exec_depend>       <!-- BT navigator: runs our behavior tree, which decides what runs when -->
+  <exec_depend>nav2_velocity_smoother</exec_depend>  <!-- Limits acceleration so the tall robot doesn't tip -->
+  <exec_depend>nav2_collision_monitor</exec_depend>  <!-- Last safety check: slows/stops the robot if the lidar sees something about to be hit -->
+
+  <!-- Plugins loaded inside those servers (chosen in config/nav2.yaml) -->
+  <exec_depend>nav2_costmap_2d</exec_depend>                         <!-- Global and local costmaps and their layers -->
+  <exec_depend>nav2_smac_planner</exec_depend>                       <!-- SmacPlanner2D: the global planner -->
+  <exec_depend>nav2_regulated_pure_pursuit_controller</exec_depend>  <!-- Regulated Pure Pursuit: the path follower -->
+  <exec_depend>nav2_behavior_tree</exec_depend>                      <!-- The BT nodes our tree uses (ComputePathToPose, FollowPath, Spin...) -->
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

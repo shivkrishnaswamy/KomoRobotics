@@ -39,6 +39,8 @@ RUN apt-get update && apt-get install -y \
     ros-humble-nav2-map-server \
     # 2D lidar SLAM (pose graph + loop closure). Builds /map and publishes map -> odom
     ros-humble-slam-toolbox \
+    # Nav2: path planning, path following, costmaps, recoveries, behavior trees and RViz tools (all servers and plugins)
+    ros-humble-navigation2 \
     # colcon build command
     python3-colcon-common-extensions \
     # Other useful tools

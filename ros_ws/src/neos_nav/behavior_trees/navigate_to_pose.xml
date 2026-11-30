@@ -1,0 +1,74 @@
+<!--
+  Neos NavigateToPose behavior tree (BehaviorTree.CPP v3 format, Nav2 Humble)
+
+  Runs once per goal sent to /navigate_to_pose (e.g. "2D Goal Pose" in RViz). bt_navigator loads it from the path set in
+  launch/nav2.launch.py. Goals sent as a list of poses (NavigateThroughPoses) still use Nav2's default tree.
+
+  How a BT works: it is "ticked" from the top every 10 ms (bt_loop_duration). Each node returns SUCCESS, FAILURE or RUNNING.
+    Sequence / PipelineSequence : run children in order, fail if one fails
+    RecoveryNode                : run the first child; if it fails, run the second (the recovery) and retry the first
+    ReactiveFallback            : try children in order until one succeeds
+    RoundRobin                  : each time it is ticked, run the NEXT child (so recoveries escalate one per failure)
+    RateController              : only tick its child at the given rate
+  Values in {braces} are shared "blackboard" variables: {goal} comes from the action request, {path} is passed from
+  the planner to the controller.
+
+  Overall logic:
+    1. Plan a path (re-planned every second, so it follows moving goals and new obstacles) and follow it.
+    2. Planning or following fails -> clear that costmap and retry once.
+    3. Still failing -> escalate through the recoveries below, one per failure, up to 6 times, then abort the goal.
+    A new goal at any point cancels the recovery and starts over (GoalUpdated).
+
+  Recovery order (different from Nav2's default, for this robot):
+    a. Clear both costmaps  - cheapest, fixes "ghost" obstacles left behind (common with a front-only lidar)
+    b. Wait 5 s             - a warehouse has people and forklifts passing; waiting costs nothing and moves nothing
+    c. Spin 90 deg          - the lidar only sees the front, so turning sweeps it over the sides and refreshes the costmap
+    d. Back up 0.30 m       - last resort because the robot can't see behind itself (only the static map protects it)
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <!-- 6 retries of the whole plan-and-follow pipeline, with one escalating recovery between each -->
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+
+      <!-- PipelineSequence: keeps re-ticking the planner while the controller is RUNNING, so the path updates during the drive -->
+      <PipelineSequence name="NavigateWithReplanning">
+
+        <!-- Plan at 1 Hz. planner_id must match planner_plugins in nav2.yaml -->
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            <ReactiveFallback name="ComputePathToPoseRecoveryFallback">
+              <GoalUpdated/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </ReactiveFallback>
+          </RecoveryNode>
+        </RateController>
+
+        <!-- Follow the latest path. controller_id must match controller_plugins in nav2.yaml -->
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ReactiveFallback name="FollowPathRecoveryFallback">
+            <GoalUpdated/>
+            <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </ReactiveFallback>
+        </RecoveryNode>
+
+      </PipelineSequence>
+
+      <!-- Runs when the pipeline above fails. Skipped if a new goal arrives -->
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Wait wait_duration="5"/>                           <!-- s -->
+          <Spin spin_dist="1.57"/>                            <!-- rad (90 deg) -->
+          <BackUp backup_dist="0.30" backup_speed="0.05"/>    <!-- m, m/s. Slow since it's blind -->
+        </RoundRobin>
+      </ReactiveFallback>
+
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
