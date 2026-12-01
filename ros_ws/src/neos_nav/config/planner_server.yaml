@@ -1,0 +1,33 @@
+# "Global planner" Planner server configuration
+
+# Planner Options
+# NavFn -> Djikstra or A*
+# Smac 2D -> A* on the grid, then smoothed
+# Theta* -> Any angle A*, straight lines between visible cells
+# Smac Hybrid-A* -> A* that plans x, y, and headings with turning arcs
+# Smac State Lattice -> A* over pre-computed motion primitives
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 20.0 # (Hz) Only used for warnings: if one plan takes longer than 1/this (50 ms), it logs. <= 0 turns the warning off
+    planner_plugins: ["AStarGrid"] # Planner plugins to load by our own names defined below
+
+    AStarGrid:
+      plugin: "nav2_smac_planner/SmacPlanner2D"
+      tolerance: 0.25 # (m) If the exact goal can't be reached, accept closest point within this distance
+      allow_unknown: false # Allow plans through unknown (never-seen) cells?
+      cost_travel_multiplier: 2.0 # How strongly paths avoid high-cost cells. 0 = shortest path, hugs walls. higher = more centered but longer
+      use_final_approach_orientation: false # Make the last path segment point in the goal's heading.
+      max_iterations: 1000000 # Max cells iterated through before the search fails. <= 0 means unlimited
+      max_on_approach_iterations: 1000 # How many more iterations to reach the exact goal the search gets once it is within tolerance of the goal. <= 0 means unlimited
+      max_planning_time: 2.0 # (s) Time limit for planning and smoothing combined. Fail after
+      downsample_costmap: false # Plan on a lower res copy of the costmap. Faster but coarser
+      downsampling_factor: 1 # Scale fastor to downsample costmap (only if enabled). 2 means 5cm map
+
+      # Built-in smoother run on every path. For paths shape because raw path is very jagged (path is like a staircase)
+      smoother:
+        max_iterations: 1000 # Max smoothing iterations. 0 turns it off
+        w_smooth: 0.3 # Weight for making the path smooth
+        w_data: 0.2 # Weight on keeping path near original, so smoothing doesn't cut into obstacles
+        tolerance: 1.0e-10 # Stop smoothing once changes get smaller than this
+        do_refinement: true # Run extra smoothing passes on the result for a cleaner/smoother path
