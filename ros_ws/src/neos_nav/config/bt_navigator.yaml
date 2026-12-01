@@ -1,0 +1,32 @@
+# BT Navigator configuration
+
+bt_navigator:
+  ros__parameters:
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odometry/filtered
+    transform_tolerance: 0.5 # (s) How old map -> base_link TF may be and still be used
+    bt_loop_duration: 10 # (ms) How long each BT tick iteration lasts
+    default_server_timeout: 20 # (ms) How long BT node waits for its server to answer a request. Failure otherwise
+    wait_for_service_timeout: 1000 # (ms) How long BT node waits for its server to exist when the tree is loaded (applies each time tree is built). Failure otherwise
+    always_reload_bt_xml: false # Reload the XML from disk on every goal, so edits to the tree apply without
+    
+    # The blackboard is the tree's shared variable store. These must match the {names} used in the BT XML
+    goal_blackboard_id: goal # Variable key NavigateToPose writes the incoming goal to ({goal} in our XML)
+    goals_blackboard_id: goals # Variable key NavigateThroughPoses writes its list of poses to
+    path_blackboard_id: path # Variable key the navigators read the current path from, for feedback (distance remaining)
+
+    # Other [default]
+
+    # default_nav_to_pose_bt_xml [nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml]
+    #   Tree for single goals. Set to ours (neos_nav/behavior_trees/navigate_to_pose.xml) in the launch file, because it's an install path
+
+    # default_nav_through_poses_bt_xml [nav2_bt_navigator/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml]
+    #   Tree for a list of poses. Set in the launch file to Nav2's default (we don't have our own yet)
+    #   A goal can also name its own tree in the action request (behavior_tree field), which overrides these for that goal.
+
+    # plugin_lib_names [every built-in Nav2 BT node library]
+    #   Which libraries of BT nodes (ComputePathToPose, Spin, RecoveryNode...) can be used in the XML.
+    #   Deliberately NOT set: setting it replaces the whole default list, and a single library name that the installed Nav2
+    #   version doesn't have stops bt_navigator from starting. Only needed to add our own custom BT nodes, and then every
+    #   default must be listed too. See the installed list with: ros2 param get /bt_navigator plugin_lib_names
