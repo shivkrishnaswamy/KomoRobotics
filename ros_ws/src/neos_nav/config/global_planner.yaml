@@ -9,9 +9,11 @@
 
 planner_server:
   ros__parameters:
+    # Server
     expected_planner_frequency: 20.0 # (Hz) Only used for warnings: if one plan takes longer than 1/this (50 ms), it logs. <= 0 turns the warning off
-    planner_plugins: ["AStarGrid"] # Planner plugins to load by our own names defined below
 
+    # Planner
+    planner_plugins: ["AStarGrid"] # Planner plugins to load by our own names defined below
     AStarGrid:
       plugin: "nav2_smac_planner/SmacPlanner2D"
       tolerance: 0.25 # (m) If the exact goal can't be reached, accept closest point within this distance
