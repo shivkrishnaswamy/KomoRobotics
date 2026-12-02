@@ -1,0 +1,45 @@
+# Collision monitor configuration
+# Last check before /cmd_vel, independent of the costmaps: reads the lidar directly, so it still works if the planner
+# or controller misbehaves. Input /cmd_vel_smoothed, output /cmd_vel.
+
+collision_monitor:
+  ros__parameters:
+    # Frames
+    base_frame_id: "base_link" # Robot base frame. Polygons and footprint are defined in this frame
+    odom_frame_id: "odom" # Odometry frame, used to line up lidar points with the robot's motion
+    transform_tolerance: 0.5 # (s) TF lookup tolerance, how old TF may be before it is rejected
+
+    # Topics
+    cmd_vel_in_topic: "cmd_vel_smoothed" # Commands coming in from the velocity smoother
+    cmd_vel_out_topic: "cmd_vel" # Checked commands going out to the robot base
+
+    # Timeouts
+    source_timeout: 1.0 # (s) If the lidar stops publishing for this long, the robot is stopped
+    stop_pub_timeout: 2.0 # (s) Keep publishing zero velocity for this long after a stop
+
+    # Zones (polygons) - defined 2D safety regions around robot that triggers safety responses (approach, slowdown)
+    #                  - uses raw sensor data (lidar) and bypasses costmap
+    polygons: ["FootprintApproach", "FrontSlowdown"]
+    FootprintApproach:
+      type: "polygon" # Zone shape defined by points (other option is "circle")
+      action_type: "approach" # Slow down so the robot never gets within time_before_collision of a hit
+      points: [0.30, 0.35, 0.30, -0.35, -0.27, -0.35, -0.27, 0.35] # (m) Flat footprint [x1, y1, x2, y2, ...]
+      time_before_collision: 1.2 # (s) commanded veloctity must allow time_before_collision before a hit
+      simulation_time_step: 0.1 # (s) Time between simulated footprint positions
+      max_points: 3 # Up to this many lidar points may be in zone before acting (filters noise)
+      visualize: true # Publish the polygon so it can be shown in RViz
+      polygon_pub_topic: "collision_monitor/footprint_approach" # Show in RViz as a PolygonStamped
+    FrontSlowdown:
+      type: "polygon" # Zone shape defined by points
+      action_type: "slowdown" # Scale the command down while something is inside the zone
+      points: [0.90, 0.40, 0.90, -0.40, 0.30, -0.40, 0.30, 0.40] # (m) 0.6 m deep box in front of the robot, slightly wider than it
+      slowdown_ratio: 0.4 # Scale the command down 40% while something is inside
+      max_points: 3 # Up to this many lidar points may be in the zone before acting (filters noise)
+      visualize: true # Publish the polygon so it can be shown in RViz
+      polygon_pub_topic: "collision_monitor/front_slowdown" # Show in RViz as a PolygonStamped
+
+    # Sensors - each sensor needs its own block of parameters
+    observation_sources: ["scan"] #name of sensor
+    scan:
+      type: "scan" # LaserScan source (other option is "pointcloud")
+      topic: "/scan_filtered" # Filtered lidar scan
