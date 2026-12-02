@@ -1,0 +1,44 @@
+# Behavior Server configuration
+ 
+# Actions the behavior tree runs when the robot is stuck (recoveries). Distances/durations are set per call in the BT XML.
+# Each behavior checks its motion for collisions against the local costmap before and while moving.
+
+behavior_server:
+  ros__parameters:
+    # Server
+    use_sim_time: false # Use /clock instead of wall time. Usually overridden by the launch file
+    cycle_frequency: 10.0 # (Hz) How often each running behavior is updated and publishes /cmd_vel
+    bond_heartbeat_period: 0.1 # (s) Heartbeat to the lifecycle manager. <= 0 disables the bond
+
+    # Costmap used for collision checking
+    costmap_topic: local_costmap/costmap_raw # Published by the local costmap inside controller_server, used for collision checking
+    footprint_topic: local_costmap/published_footprint # Robot footprint (robot's 2D polygon shape) published by the local costmap for collison checking
+
+    # Frames
+    global_frame: odom # Frame the behaviors work in, odom is primarily used
+    robot_base_frame: base_link # Robot base frame
+    transform_tolerance: 0.1 # (s) TF lookup tolerance, how old the TF can be before it's rejected
+
+    # Behaviors
+    behavior_plugins: ["spin", "backup", "wait"] # Behaviours loaded as action servers, "DriveOnHeading" and "AssistedTeleop" recoveries can be loaded by adding to this list
+    spin:
+      plugin: "nav2_behaviors/Spin" # Rotate in place. Clears blind-spots and finds open space with lidar. 
+    backup:
+      plugin: "nav2_behaviors/BackUp" # Drive straight backwards. Relies on lidar data on local costmap to detect rear obstacles.
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading" # Drive straight at the current heading for a set distance/speed. Not loaded (not in behavior_plugins)
+    assisted_teleop:
+      plugin: "nav2_behaviors/AssistedTeleop" # Passes teleop commands through, but stops before a collision. Not loaded (not in behavior_plugins)
+    wait:
+      plugin: "nav2_behaviors/Wait" # Do nothing for a while (e.g. a person walking past)
+
+    # Shared behavior parameters (read by every behavior plugin, set at server level)
+    simulate_ahead_time: 2.0 # (s) # of seconds ahead the behaviour projects current command to check for collisions (used by Spin, BackUp, DriveOnHeading)
+    max_rotational_vel: 1.0 # (rad/s) Spin max speed, same as the controller and smoother
+    min_rotational_vel: 0.4 # (rad/s) Spin min speed, so the spin doesn't stall from friction
+    rotational_acc_lim: 1.5 # (rad/s^2) Spin acceleration limit, same as the smoother. Humble default 3.2
+
+    # Assisted teleop parameters (only used if assisted_teleop is loaded)
+    projection_time: 1.0 # (s) How far ahead the teleop command is projected to check for collisions
+    simulation_time_step: 0.1 # (s) Step size along that projection. the teleop is scaled down by how close the collision is
+    cmd_vel_teleop: cmd_vel_teleop # Topic the teleop velocity commands come in from
