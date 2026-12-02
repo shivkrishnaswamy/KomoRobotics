@@ -18,8 +18,15 @@ from launch_ros.actions import Node, SetParameter
 
 def generate_launch_description():
     pkg = get_package_share_directory('neos_nav')
-    nav2_config = os.path.join(pkg, 'config', 'nav2.yaml')                          # Every node reads its own section
-    bt_xml = os.path.join(pkg, 'behavior_trees', 'navigate_to_pose.xml')            # Our behavior tree
+    nav2_config = os.path.join(pkg, 'config', 'nav2.yaml')                          # behavior_server, velocity_smoother, collision_monitor
+    costmaps_config = os.path.join(pkg, 'config', 'costmaps.yaml')                  # global_costmap + local_costmap
+    bt_config = os.path.join(pkg, 'config', 'bt_navigator.yaml')                    # bt_navigator's own file
+    planner_config = os.path.join(pkg, 'config', 'global_planner.yaml')             # planner_server's own file (the global planner)
+    controller_config = os.path.join(pkg, 'config', 'local_planner.yaml')           # controller_server's own file (the local planner)
+    bt_xml = os.path.join(pkg, 'behavior_trees', 'navigate_to_pose.xml')            # Our tree for single goals
+    # Nav2's default tree for a list of poses (we don't have our own yet)
+    bt_through_poses_xml = os.path.join(get_package_share_directory('nav2_bt_navigator'),
+                                        'behavior_trees', 'navigate_through_poses_w_replanning_and_recovery.xml')
 
     use_sim_time = LaunchConfiguration('use_sim_time')
     autostart = LaunchConfiguration('autostart')
@@ -42,7 +49,8 @@ def generate_launch_description():
         executable='planner_server',
         name='planner_server',
         output='screen',
-        parameters=[nav2_config],
+        # global_planner.yaml for the planner, costmaps.yaml for the global costmap that runs inside this node
+        parameters=[planner_config, costmaps_config],
     )
 
     # Controller server: follows the path at 20 Hz using the local costmap (which runs inside this node)
@@ -51,7 +59,8 @@ def generate_launch_description():
         executable='controller_server',
         name='controller_server',
         output='screen',
-        parameters=[nav2_config],
+        # local_planner.yaml for the controller, costmaps.yaml for the local costmap that runs inside this node
+        parameters=[controller_config, costmaps_config],
         remappings=[
             ('cmd_vel', 'cmd_vel_nav'),        # output: raw command, to the velocity smoother (not straight to the wheels)
             ('odom', '/odometry/filtered'),    # input: robot speed from the EKF
@@ -76,8 +85,11 @@ def generate_launch_description():
         executable='bt_navigator',
         name='bt_navigator',
         output='screen',
-        # The tree's path depends on where the package is installed, so it's set here instead of in the YAML
-        parameters=[nav2_config, {'default_nav_to_pose_bt_xml': bt_xml}],
+        # The tree paths depend on where the packages are installed, so they're set here instead of in the YAML
+        parameters=[bt_config, {
+            'default_nav_to_pose_bt_xml': bt_xml,
+            'default_nav_through_poses_bt_xml': bt_through_poses_xml,
+        }],
     )
 
     # Velocity smoother: limits speed and acceleration so the tall robot doesn't jerk or tip

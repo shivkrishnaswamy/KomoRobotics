@@ -36,7 +36,7 @@
         <!-- Plan at 1 Hz. planner_id must match planner_plugins in nav2.yaml -->
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
-            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="AStarGrid"/>
             <ReactiveFallback name="ComputePathToPoseRecoveryFallback">
               <GoalUpdated/>
               <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
@@ -44,9 +44,10 @@
           </RecoveryNode>
         </RateController>
 
-        <!-- Follow the latest path. controller_id must match controller_plugins in nav2.yaml -->
+        <!-- Follow the latest path. controller_id must match controller_plugins, and goal_checker_id one of
+             goal_checker_plugins, in local_planner.yaml -->
         <RecoveryNode number_of_retries="1" name="FollowPath">
-          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <FollowPath path="{path}" controller_id="RPP" goal_checker_id="stopped_goal_checker"/>
           <ReactiveFallback name="FollowPathRecoveryFallback">
             <GoalUpdated/>
             <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
