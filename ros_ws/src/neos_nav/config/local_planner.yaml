@@ -1,4 +1,5 @@
 # 'Local planner' Controller server configuration
+# Local costmap runs within this local planner controller server
 
 controller_server:
   ros__parameters:

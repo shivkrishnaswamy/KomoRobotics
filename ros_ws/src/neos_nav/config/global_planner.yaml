@@ -7,6 +7,8 @@
 # Smac Hybrid-A* -> A* that plans x, y, and headings with turning arcs
 # Smac State Lattice -> A* over pre-computed motion primitives
 
+# Global costmap runs inside this global planner server
+
 planner_server:
   ros__parameters:
     # Server
