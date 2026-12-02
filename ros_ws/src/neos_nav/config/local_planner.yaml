@@ -53,7 +53,7 @@ controller_server:
       regulated_linear_scaling_min_radius: 0.9 # (m) Curves tighter than this radius trigger the slowdown
       regulated_linear_scaling_min_speed: 0.25 # (m/s) Lowest speed the curve and cost regulation (obstacle slowdown) can reduce to
       use_cost_regulated_linear_velocity_scaling: true # Slow down near obstacles using the inflation costs around the robot
-      cost_scaling_dist: 0.6 # (m) Start slowing when an obstacle is closer than this
+      cost_scaling_dist: 0.5 # (m) Start slowing when an obstacle is closer than this. Must be <= the local costmap's inflation_radius (costmaps.yaml), RPP only sees obstacles through that inflation
       cost_scaling_gain: 1.0 # How strongly to slow (speed scales by gain * distance / cost_scaling_dist)
       inflation_cost_scaling_factor: 3.0 # Must equal cost_scaling_factor in local costmaps inflation_layer. Used to turn costs back into distances. <= 0 disables the obstacle slowdown
       approach_velocity_scaling_dist: 0.6 # (m) Starts slowing for the goal when this far from it. Keep it under half the local costmap size or the robot is always slowed
