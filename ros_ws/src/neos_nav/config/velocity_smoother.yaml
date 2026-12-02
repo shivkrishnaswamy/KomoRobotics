@@ -1,0 +1,28 @@
+# Velocity smoother configuration (ROS 2 Humble)
+# Limits velocity and acceleration of every command (controller and recoveries) so the tall robot doesn't jerk or tip.
+# Input /cmd_vel_nav, output /cmd_vel_smoothed (goes to the collision monitor)
+
+velocity_smoother:
+  ros__parameters:
+    # Server
+    # use_sim_time is set for all nodes by nav2.launch.py (SetParameter), don't set it here or it overrides the launch value
+    smoothing_frequency: 20.0 # (Hz) How often smoothed commands are published, same as the controller
+    bond_heartbeat_period: 0.1 # (s) Heartbeat to the lifecycle manager. <= 0 disables the bond
+    velocity_timeout: 1.0 # (s) If no new command arrives for this long, ramp down to a stop
+
+    # Smoothing mode
+    scale_velocities: false # Limit each axis on its own (true scales all axes together, keeping the robot on its itended arc/turning radius)
+    feedback: "OPEN_LOOP" # Base the next command on the last commanded velocity. CLOSED_LOOP would use odometry to get measured velocity
+
+    # Velocity limits [x, y, yaw]
+    max_velocity: [0.5, 0.0, 1.0] # (m/s, m/s, rad/s) min. velocity per axis. y is 0, diff drive can't move sideways.
+    min_velocity: [-0.3, 0.0, -1.0] # (m/s, m/s, rad/s) max. velocity per axis, Negative x allows the BackUp recovery.
+    deadband_velocity: [0.0, 0.0, 0.0] # (m/s, m/s, rad/s) Commands smaller than this become 0. Prevents tiny commmands from causing robot motion.
+
+    # Acceleration limits [x, y, yaw]
+    max_accel: [0.5, 0.0, 1.5] # (m/s^2, m/s^2, rad/s^2) Max Accel per axis. Half the DiffDrive limit, gentle for a tall robot.
+    max_decel: [-0.5, 0.0, -1.5] # (m/s^2, m/s^2, rad/s^2) Max Decel per axis. Must be negative.
+
+    # Odometry (only used with CLOSED_LOOP)
+    odom_topic: /odometry/filtered # Odometry topic to read the current velocity from. 
+    odom_duration: 0.1 # (s) Time window of odometry averaged to get the current velocity.
