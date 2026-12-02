@@ -1,0 +1,164 @@
+# Costmap configuration: global + local costmaps (nav2_costmap_2d, ROS 2 Humble)
+
+# A costmap is a grid over the world where each cell holds a cost: 0 = free, 253 = robot would touch something,
+# 254 = obstacle, 255 = unknown. It's built from stacked layers:
+#   - static_layer:    walls from SLAM's /map
+#   - obstacle_layer:  what /scan_filtered sees now (marks hits, clears cells the beams pass through)
+#   - inflation_layer: a "keep away" cost gradient around everything, so paths stay off walls
+#
+#
+# MUST MATCH between the two costmaps: footprint and footprint_padding (same robot).
+# SHOULD MATCH: inflation cost_scaling_factor (the LOCAL one must equal RPP's inflation_cost_scaling_factor in
+#   local_planner.yaml), inflation_radius (global >= local), sensor topic.
+# DIFFER ON PURPOSE: frame, rolling window/size, update rate, static layer, sensor ranges, transform_tolerance.
+#
+# To add the depth camera later: add a voxel_layer (plugin "nav2_costmap_2d::VoxelLayer") to the LOCAL costmap with a
+# /camera/points source (data_type "PointCloud2"), min_obstacle_height ~0.05, max_obstacle_height ~1.1 (robot height).
+# VoxelLayer takes every obstacle_layer parameter below plus: z_resolution [0.2] m, z_voxels [10] (max 16), origin_z [0.0],
+# unknown_threshold [15], mark_threshold [0], publish_voxel_map [false].
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: map
+      robot_base_frame: base_link
+      update_frequency: 1.0 # (Hz) How often the layers are updated and the costmap rebuilt
+      publish_frequency: 1.0 # (Hz) How often the costmap is published for RViz. <= 0 means never publish
+      resolution: 0.05 # (m/cell) Cell size, with static layer, maps res used instead
+      width: 5 # (m) Costmap size, with static layer taken from maps size
+      height: 5 # (m) Same as above
+      origin_x: 0.0 # (m) Costmap origin when not set by map
+      origin_y: 0.0 # (m) Same as above
+      rolling_window: false # Keep the costmap centred on the robot. False for global
+      track_unknown_space: true # Keep unknown cells as unknown in costmap instead of treating them as free
+      robot_radius: 0.1 # (m) Circular robot shape. Ignored is footprint is set
+      footprint: "[[0.30, 0.35], [0.30, -0.35], [-0.27, -0.35], [-0.27, 0.35]]" # Polygon outline of the robot, relative to base_link origin. Must match the local costmap and collision_monitor
+      footprint_padding: 0.02 # (m) Extra margin added around the footprint
+      transform_tolerance: 0.5 # (s) How old TF transform can be and still be used
+      always_send_full_costmap: true # Publish the whole costmap each time instead of only changed parts
+      unknown_cost_value: 255 # Map value that means unknown (the -1 in /map becomes 255)
+      lethal_cost_threshold: 100 # /map occupancy (0-100) at or above this becomes an obstacle
+      trinary_costmap: true # Read /map as only free, unknown, or obstacle with no in-between values
+      use_maximum: false # Combine layers by taking the highest cost instead of letting later layers overwrite earlier ones
+      map_topic: /map # Map topic for the static layer (used when the layer's own map_topic is empty)
+      # filters: Costmap filters like keepout or speed zones. Not set cause an empty list can't be written in ROS 2 YAML, and we don't use any yet
+
+      # Layers (applied in order)
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      
+      static_layer: # Static layer (the saved map)
+        plugin: "nav2_costmap_2d::StaticLayer"
+        enabled: true # Turn the layer on or off
+        map_topic: "" # Map topic for this layer only, empty means use the costmap's map_topic
+        map_subscribe_transient_local: true # Get the last /map even if it was published before we started
+        subscribe_to_updates: false # Also listen to /map_updates for partial map changes. SLAM republishes /map
+        footprint_clearing_enabled: false # Clear map cells under the robots foorprint. Map trusted so keep off
+        transform_tolerance: 0.0 # (s) TF tolerance for this layer, declared by Humble but never read as the costmap's transform_tolerance is used
+
+      obstacle_layer: # Obstacle layer (live sensor data)
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true # Turn the layer on or off
+        footprint_clearing_enabled: true # Clear map cells under the robots foorprint
+        min_obstacle_height: 0.0 # (m) Ignore points below this height
+        max_obstacle_height: 1.5 # (m) Ignore points above this height
+        combination_method: 1 # How this layer merges into the costmap. 0 = overwrite, 1 = take the maximum
+        observation_sources: lidar_scan # Space-separated sensor names below
+        lidar_scan:
+          topic: /scan_filtered # Sensor topic
+          data_type: "LaserScan" # LaserScan or PointCloud2 (anything else crashes the layer)
+          sensor_frame: "" # Override the sensor's frame. Empty means use the frame in each message (lidar_link)
+          marking: true # Use sensor to add obstacles where beams hit
+          clearing: true # Use this sensor to remove obstacles where beams pass through (raytracing through free space)
+          obstacle_max_range: 5.0 # (m) Only add obstacles closer than this
+          obstacle_min_range: 0.0 # (m) Only add obstacles farther than this
+          raytrace_max_range: 6.0 # (m) Clear free space up to this distance
+          raytrace_min_range: 0.0 # (m) Start clearing from this distance
+          min_obstacle_height: 0.0 # (m) Ignore this sensors points below this height
+          max_obstacle_height: 2.0 # (m) Ignore this sensors points above this height
+          observation_persistence: 0.0 # (s) How long to keep old scans. 0 means only the latest one
+          expected_update_rate: 0.0 # (s) Warn if no scan reading arrives within this time. 0 turns check off
+          inf_is_valid: false # Treat "no return" (inf) beams as clear to max range
+                
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        enabled: true # Turn the layer on or off
+        inflation_radius: 0.55 # (m) How far cost spreads out from obstacles)
+        cost_scaling_factor: 3.0 # How fast cost falls off with distance, higher means it drops faster
+        inflate_unknown: false # Also inflate unknown cells as if they were obstacles
+        inflate_around_unknown: false # Inflate around unknown cells (keeps paths away from unmapped areas)
+
+
+# =============================================== LOCAL COSTMAP ===============================================
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      # ---------------- Frames and timing ----------------
+      global_frame: odom                  # [map] Smooth EKF frame, so the window doesn't jump when SLAM corrects map -> odom
+      robot_base_frame: base_link         # [base_link]
+      transform_tolerance: 0.3            # [0.3] s
+      update_frequency: 5.0               # [5.0] Hz. Must keep up with moving obstacles
+      publish_frequency: 2.0              # [1.0] Hz for RViz
+      always_send_full_costmap: true      # [false]
+
+      # ---------------- Size and resolution ----------------
+      rolling_window: true                # [false] Window stays centred on the robot
+      width: 5                            # [5] m
+      height: 5                           # [5] m
+      resolution: 0.05                    # [0.1] m per cell
+      origin_x: 0.0                       # [0.0] m. Ignored with a rolling window (follows the robot)
+      origin_y: 0.0                       # [0.0] m. Ignored with a rolling window
+
+      # ---------------- Robot shape ----------------
+      footprint: "[[0.30, 0.35], [0.30, -0.35], [-0.27, -0.35], [-0.27, 0.35]]"  # ["[]"] Must match the global costmap
+      footprint_padding: 0.02             # [0.01] m
+      robot_radius: 0.1                   # [0.1] m. Ignored, because footprint is set
+
+      # ---------------- Unknown space and map interpretation ----------------
+      # The last five only affect a static layer, which this costmap doesn't have; listed for completeness
+      track_unknown_space: false          # [false] Unseen cells count as free: the window only knows what the lidar sees now
+      unknown_cost_value: 255             # [255]
+      lethal_cost_threshold: 100          # [100]
+      trinary_costmap: true               # [true]
+      use_maximum: false                  # [false]
+      map_topic: /map                     # [/map]
+
+      # ---------------- Layers ----------------
+      # Live sensor data only, no SLAM map: the controller and recoveries react to what the lidar sees now.
+      # Walls behind the robot only appear once the rear lidar arc sees them, and the rear corners (outside the
+      # front +-85 deg and rear +-20 deg arcs) stay blind, so BackUp can't detect anything there
+      plugins: ["obstacle_layer", "inflation_layer"]  # [static_layer, obstacle_layer, inflation_layer]
+      # filters                           [[] (none)] Not set, see the global costmap
+      # observation_sources               [""] Legacy, unused
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true                     # [true]
+        footprint_clearing_enabled: true  # [true]
+        min_obstacle_height: 0.0          # [0.0] m
+        max_obstacle_height: 2.0          # [2.0] m
+        combination_method: 1             # [1] maximum
+        observation_sources: scan         # [""]
+        scan:
+          topic: /scan_filtered           # [the source name]
+          data_type: "LaserScan"          # ["LaserScan"]
+          sensor_frame: ""                # [""]
+          marking: true                   # [true]
+          clearing: true                  # [false] Must be set, see the global costmap
+          observation_persistence: 0.0    # [0.0] s
+          expected_update_rate: 0.0       # [0.0] s
+          min_obstacle_height: 0.0        # [0.0] m
+          max_obstacle_height: 2.0        # [0.0] m. Must be set, see the global costmap
+          inf_is_valid: false             # [false]
+          obstacle_max_range: 2.5         # [2.5] m. Window is 5 m wide, so 2.5 m reaches its edge
+          obstacle_min_range: 0.0         # [0.0] m
+          raytrace_max_range: 3.0         # [3.0] m
+          raytrace_min_range: 0.0         # [0.0] m
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        enabled: true                     # [true]
+        inflation_radius: 0.7             # [0.55] m. Same as global
+        cost_scaling_factor: 3.0          # [10.0] MUST equal RPP's inflation_cost_scaling_factor (local_planner.yaml): RPP
+                                          # reads this costmap's costs to slow down near obstacles
+        inflate_unknown: false            # [false]
+        inflate_around_unknown: false     # [false]
