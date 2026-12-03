@@ -1,0 +1,69 @@
+<!--
+  Neos NavigateThroughPoses behavior tree (BehaviorTree.CPP v3 format, Nav2 Humble)
+
+  Runs once per goal sent to /navigate_through_poses: a list of waypoints driven through in order, with one continuous
+  path through all of them (the robot doesn't stop at each one). bt_navigator loads it from the path set in
+  launch/nav2.launch.py. Single goals use navigate_to_pose.xml instead.
+
+  Copied from Nav2 Humble's navigate_through_poses_w_replanning_and_recovery.xml. Only the plugin IDs were changed
+  (GridBased -> AStarGrid, FollowPath -> RPP) to match our YAML. Logic and recovery order are still Nav2's defaults.
+  See navigate_to_pose.xml for how the BT control nodes (RecoveryNode, PipelineSequence, RoundRobin...) work.
+
+  Overall logic:
+    1. Drop waypoints the robot has already passed, plan one path through the rest (re-planned every 3 s), follow it.
+    2. Planning or following fails -> clear that costmap and retry once.
+    3. Still failing -> escalate through the recoveries below, one per failure, up to 6 times, then abort the goal.
+    A new goal at any point cancels the recovery and starts over (GoalUpdated).
+
+  Recovery order (Nav2's default, differs from navigate_to_pose.xml which waits before spinning):
+    a. Clear both costmaps
+    b. Spin 90 deg
+    c. Wait 5 s
+    d. Back up 0.30 m
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <!-- 6 retries of the whole plan-and-follow pipeline, with one escalating recovery between each -->
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+
+      <PipelineSequence name="NavigateWithReplanning">
+
+        <!-- Plan every 3 s (slower than navigate_to_pose's 1 Hz: a path through many poses costs more to compute).
+             planner_id must match planner_plugins in global_planner.yaml -->
+        <RateController hz="0.333">
+          <RecoveryNode number_of_retries="1" name="ComputePathThroughPoses">
+            <ReactiveSequence>
+              <!-- Remove waypoints within radius (m) of the robot, so it doesn't turn back to ones it already reached -->
+              <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="0.7"/>
+              <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="AStarGrid"/>
+            </ReactiveSequence>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+
+        <!-- Follow the latest path. controller_id must match controller_plugins in local_planner.yaml.
+             No goal_checker_id: with only one goal checker loaded (simple_goal_checker), it's used by default -->
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="RPP"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+
+      </PipelineSequence>
+
+      <!-- Runs when the pipeline above fails. Skipped if a new goal arrives -->
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Spin spin_dist="1.57"/>                            <!-- rad (90 deg) -->
+          <Wait wait_duration="5"/>                           <!-- s -->
+          <BackUp backup_dist="0.30" backup_speed="0.05"/>    <!-- m, m/s -->
+        </RoundRobin>
+      </ReactiveFallback>
+
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

@@ -20,10 +20,13 @@
     A new goal at any point cancels the recovery and starts over (GoalUpdated).
 
   Recovery order (different from Nav2's default, for this robot):
-    a. Clear both costmaps  - cheapest, fixes "ghost" obstacles left behind (common with a front-only lidar)
+    a. Clear both costmaps  - cheapest, fixes "ghost" obstacles left behind (common here: the lidar is blind at the sides,
+                              so beams never pass back over those cells to clear them)
     b. Wait 5 s             - a warehouse has people and forklifts passing; waiting costs nothing and moves nothing
-    c. Spin 90 deg          - the lidar only sees the front, so turning sweeps it over the sides and refreshes the costmap
-    d. Back up 0.30 m       - last resort because the robot can't see behind itself (only the static map protects it)
+    c. Spin 90 deg          - the lidar only sees the front (+-85 deg) and a narrow rear cone (180 +-23 deg), so turning
+                              sweeps it over the blind sides and refreshes the costmap
+    d. Back up 0.30 m       - last resort: behind, the lidar only covers a +-23 deg cone, so anything off to the rear
+                              corners is only known from the static map
 -->
 <root main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
@@ -33,7 +36,7 @@
       <!-- PipelineSequence: keeps re-ticking the planner while the controller is RUNNING, so the path updates during the drive -->
       <PipelineSequence name="NavigateWithReplanning">
 
-        <!-- Plan at 1 Hz. planner_id must match planner_plugins in nav2.yaml -->
+        <!-- Plan at 1 Hz. planner_id must match planner_plugins in global_planner.yaml -->
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
             <ComputePathToPose goal="{goal}" path="{path}" planner_id="AStarGrid"/>
@@ -47,7 +50,7 @@
         <!-- Follow the latest path. controller_id must match controller_plugins, and goal_checker_id one of
              goal_checker_plugins, in local_planner.yaml -->
         <RecoveryNode number_of_retries="1" name="FollowPath">
-          <FollowPath path="{path}" controller_id="RPP" goal_checker_id="stopped_goal_checker"/>
+          <FollowPath path="{path}" controller_id="RPP" goal_checker_id="simple_goal_checker"/>
           <ReactiveFallback name="FollowPathRecoveryFallback">
             <GoalUpdated/>
             <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
@@ -66,7 +69,7 @@
           </Sequence>
           <Wait wait_duration="5"/>                           <!-- s -->
           <Spin spin_dist="1.57"/>                            <!-- rad (90 deg) -->
-          <BackUp backup_dist="0.30" backup_speed="0.05"/>    <!-- m, m/s. Slow since it's blind -->
+          <BackUp backup_dist="0.30" backup_speed="0.05"/>    <!-- m, m/s. Slow since the rear view is only a narrow cone -->
         </RoundRobin>
       </ReactiveFallback>
 
