@@ -19,7 +19,6 @@ def generate_launch_description():
     bt_to_pose_xml = os.path.join(pkg, 'behavior_trees', 'navigate_to_pose.xml')              # Our tree for single goals
     bt_through_poses_xml = os.path.join(pkg, 'behavior_trees', 'navigate_through_poses.xml')  # Our tree for waypoints (list of poses)
 
-    use_sim_time = LaunchConfiguration('use_sim_time')
     autostart = LaunchConfiguration('autostart') # true = bringup all nav2 servers immediately at launch
     lifecycle_nodes = [ # Every name here must match a node's name= below. A missing name = that node never activates and Nav2 silently does nothing.
         'controller_server',
@@ -99,6 +98,6 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false', description='Are you running in simulation?'),
         DeclareLaunchArgument('autostart', default_value='true', description='Automatically configure and activate all Nav2 nodes'),
-        SetParameter(name='use_sim_time', value=use_sim_time),  # Must come before the nodes, it only applies to nodes after it
+        SetParameter(name='use_sim_time', value=LaunchConfiguration('use_sim_time')),  # Must come before the nodes, it only applies to nodes after it
         global_planner, local_planner, behaviors, bt_navigator, velocity_smoother, collision_monitor, lifecycle_manager,
     ])

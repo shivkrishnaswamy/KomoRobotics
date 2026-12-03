@@ -3,7 +3,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 
 # Starts slam_toolbox 2D lidar SLAM. Shared by the sim and the real robot
 # Uses the lidar only, needs /scan_filtered (start lidar_filter.launch.py first) and the odom -> base_link TF (EKF)
@@ -16,7 +16,7 @@ def is_true(value):
     return value.lower() in ('true', '1', 'yes')
 
 def launch_setup(context):
-    mapping = is_true(LaunchConfiguration('map').perform(context)) # true = full SLAM (map + localize), false = load saved map and only localize
+    mapping = is_true(LaunchConfiguration('map_mode').perform(context)) # true = full SLAM (map + localize), false = load saved map and only localize
     slam_config = os.path.join(get_package_share_directory('neos_slam'), 'config', 'slam_toolbox.yaml')    # Get path for SLAM config file
     os.makedirs(os.path.dirname(MAP), exist_ok=True) # Create folder for map files (serialize_map won't create it)
 
@@ -49,7 +49,8 @@ def launch_setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('map', default_value='true',
-                              description='Do you want full SLAM or just localization on an existing map'),
+        DeclareLaunchArgument('use_sim_time', default_value='false', description='Are you running in simulation?'),
+        DeclareLaunchArgument('map_mode', default_value='false', description='Do you want full SLAM or just localization on an existing map'),
+        SetParameter(name='use_sim_time', value=LaunchConfiguration('use_sim_time')),  # Must come before the nodes, it only applies to nodes after it
         OpaqueFunction(function=launch_setup),
     ])

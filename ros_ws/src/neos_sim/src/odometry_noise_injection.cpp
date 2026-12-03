@@ -35,7 +35,7 @@ const double odomVyawStddev = 0.05;  // rad/s, loose as turning is where wheels 
 // Standard deviation for imu angular vel covariance matrix. Must match the noise Gazebo adds in neos_desc/urdf/neos_imu.urdf.xacro.xml
 const double imuGyroStddev = 0.00063; // rad/s, white noise from the datasheet
 
-class SimOdometryNoise : public rclcpp::Node
+class OdometryNoiseInjection : public rclcpp::Node
 {
   private:
     array<double, 36> twistCov{}; // Covariance matrix for odometry twist
@@ -106,7 +106,7 @@ class SimOdometryNoise : public rclcpp::Node
     }
 
   public:
-    SimOdometryNoise() : Node("sim_odometry_noise") // Name the node gets
+    OdometryNoiseInjection() : Node("odometry_noise_injection") // Name the node gets
     {
       rng.seed(random_device{}()); // Seed random num gen at a random value
 
@@ -127,7 +127,7 @@ class SimOdometryNoise : public rclcpp::Node
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);                    // start ROS
-  rclcpp::spin(make_shared<SimOdometryNoise>()); // create the node (constructor) and run it
+  rclcpp::spin(make_shared<OdometryNoiseInjection>()); // create the node (constructor) and run it
   rclcpp::shutdown();                          // clean up after 
   return 0;
 }

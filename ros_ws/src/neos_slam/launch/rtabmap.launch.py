@@ -3,13 +3,12 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetParameter
 
 # Starts RTAB-Map SLAM. Shared by the sim and the real robot
 # Needs /scan_filtered, so start lidar_filter.launch.py first
 
-# rtabmap.yaml holds the shared config, but the 3 RTAB-Map parameters database_path, Mem/IncrementalMemory, 
-# and Mem/InitWMWithAllNodes are set here because they depend on launch args
+# rtabmap.yaml holds the shared config, but the 3 RTAB-Map parameters database_path, Mem/IncrementalMemory, and Mem/InitWMWithAllNodes are set here because they depend on launch args
 
 MAP = '/workspace/maps/rtab/map.db'
 
@@ -17,7 +16,7 @@ def is_true(value):
     return value.lower() in ('true', '1', 'yes')
 
 def launch_setup(context):
-    mapping = is_true(LaunchConfiguration('map').perform(context))     # true = full SLAM (map + localize), false = freeze map and only localize
+    mapping = is_true(LaunchConfiguration('map_mode').perform(context))  # true = full SLAM (map + localize), false = freeze map and only localize
     wipe_map = is_true(LaunchConfiguration('wipe_map').perform(context)) # true = delete saved map at startup, false = continue mapping saved map
     viz = is_true(LaunchConfiguration('viz').perform(context))         # true = open rtabmap_viz GUI, false = no GUI
 
@@ -91,11 +90,10 @@ def launch_setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('map', default_value='true',
-                              description='Do you want full SLAM or just localization on an existing map'),
-        DeclareLaunchArgument('wipe_map', default_value='false',
-                              description='Do you want to delete the saved map when running SLAM'),
-        DeclareLaunchArgument('viz', default_value='true',
-                              description='Do you want the RTAB-Map GUI'),
+        DeclareLaunchArgument('use_sim_time', default_value='false', description='Are you running in simulation?'),
+        DeclareLaunchArgument('map_mode', default_value='false', description='Do you want full SLAM or just localization on an existing map'),
+        DeclareLaunchArgument('wipe_map', default_value='false', description='Do you want to delete the saved map when running SLAM'),
+        DeclareLaunchArgument('viz', default_value='true', description='Do you want the RTAB-Map GUI'),
+        SetParameter(name='use_sim_time', value=LaunchConfiguration('use_sim_time')),  # Must come before the nodes, it only applies to nodes after it
         OpaqueFunction(function=launch_setup),
     ])

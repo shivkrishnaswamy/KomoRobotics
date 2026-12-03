@@ -45,7 +45,7 @@ def generate_launch_description():
             '/scan@sensor_msgs/msg/LaserScan[ignition.msgs.LaserScan', # /scan: 2D lidar scan
             '/imu@sensor_msgs/msg/Imu[ignition.msgs.IMU', # /imu: orientation, angular velocity, linear acceleration
         ],
-        # Remap Gazebo's /odom and /imu since sim_odometry_noise will add error and covariance, then republish
+        # Remap Gazebo's /odom and /imu since odometry_noise_injection will add error and covariance, then republish
         remappings=[
             ('/odom', '/sim/odom_raw'),
             ('/imu', '/sim/imu_raw'),
@@ -54,8 +54,9 @@ def generate_launch_description():
     # Adds covariance + wheel calibration error / slip so the EKF and SLAM see real-robot-like inputs.
     sensor_noise_model = Node(
         package='neos_sim',
-        executable='sim_odometry_noise',
-        name='sim_odometry_noise')
+        executable='odometry_noise_injection',
+        name='odometry_noise_injection',
+    )
 
     # In ROS 2, robot frames are x forward, y left, z up and the camera optical frames are z forward, x right, y down. On a real robot this isn't an issue, 
     # because the camera driver produces data in optical coordinates and the transform adjusts correctly. In Gazebo, the RGB-D sensor computes its point cloud 
