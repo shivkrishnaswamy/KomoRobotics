@@ -19,7 +19,7 @@
   <exec_depend>nav2_velocity_smoother</exec_depend>  <!-- Limits acceleration so the tall robot doesn't tip -->
   <exec_depend>nav2_collision_monitor</exec_depend>  <!-- Last safety check: slows/stops the robot if the lidar sees something about to be hit -->
 
-  <!-- Plugins loaded inside those servers (chosen in config/nav2.yaml) -->
+  <!-- Plugins loaded inside those servers -->
   <exec_depend>nav2_costmap_2d</exec_depend>                         <!-- Global and local costmaps and their layers -->
   <exec_depend>nav2_smac_planner</exec_depend>                       <!-- SmacPlanner2D: the global planner -->
   <exec_depend>nav2_regulated_pure_pursuit_controller</exec_depend>  <!-- Regulated Pure Pursuit: the path follower -->

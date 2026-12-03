@@ -18,12 +18,12 @@ bt_navigator:
 
     # Other [default]
 
-    # default_nav_to_pose_bt_xml [nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml]
-    #   Tree for single goals. Set to ours (neos_nav/behavior_trees/navigate_to_pose.xml) in the launch file, because it's an install path
+    # The tree paths specified in launch file cause if they were here, would require the full runtime path
 
-    # default_nav_through_poses_bt_xml [nav2_bt_navigator/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml]
-    #   Tree for a list of poses. Set in the launch file to Nav2's default (we don't have our own yet)
-    #   A goal can also name its own tree in the action request (behavior_tree field), which overrides these for that goal.
+    # default_nav_to_pose_bt_xml [nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml]. Tree for single goals
+
+    # default_nav_through_poses_bt_xml [nav2_bt_navigator/behavior_trees/navigate_through_poses_w_replanning_and_recovery.xml]. Tree for a list of poses/waypoints
+    # A goal can also name its own tree in the action request (behavior_tree field), which overrides these for that goal.
 
     # plugin_lib_names [every built-in Nav2 BT node library]
     #   Which libraries of BT nodes (ComputePathToPose, Spin, RecoveryNode...) can be used in the XML.
