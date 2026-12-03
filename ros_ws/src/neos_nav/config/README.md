@@ -37,3 +37,13 @@ A costmap is a grid over the world where each cell holds a cost: 0 = free, 253 =
   - static_layer:    walls from SLAM's /map
   - obstacle_layer:  what /scan_filtered sees now (marks hits, clears cells the beams pass through)
   - inflation_layer: a "keep away" cost gradient around everything, so paths stay off walls
+
+
+ Velocity chain (all motion goes through the smoother and the collision monitor):
+ controller_server, behavior_server -> /cmd_vel_nav -> velocity_smoother -> /cmd_vel_smoothed -> collision_monitor -> /cmd_vel
+
+each nodes inputs and outputs
+
+behavious server Actions the behavior tree runs when the robot is stuck (recoveries). Distances/durations are set per call in the BT XML. Each behavior checks its motion for collisions against the local costmap before and while moving.
+
+ros2 param list /behavior_server | grep bond

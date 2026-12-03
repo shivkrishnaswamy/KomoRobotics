@@ -1,6 +1,4 @@
 # Collision monitor configuration
-# Last check before /cmd_vel, independent of the costmaps: reads the lidar directly, so it still works if the planner
-# or controller misbehaves. Input /cmd_vel_smoothed, output /cmd_vel.
 
 collision_monitor:
   ros__parameters:

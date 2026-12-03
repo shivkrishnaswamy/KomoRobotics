@@ -70,6 +70,7 @@ global_costmap:
         inflate_unknown: false # Also inflate unknown cells as if they were obstacles
         inflate_around_unknown: false # Inflate around unknown cells (keeps paths away from unmapped areas)
 
+
 local_costmap:
   local_costmap:
     ros__parameters:
