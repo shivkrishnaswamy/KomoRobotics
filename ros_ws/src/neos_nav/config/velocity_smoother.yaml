@@ -4,7 +4,6 @@ velocity_smoother:
   ros__parameters:
     # Server
     smoothing_frequency: 20.0 # (Hz) How often smoothed commands are published. Keep greater or same as the controller freq
-    bond_heartbeat_period: 0.1 # (s) Heartbeat to the lifecycle manager. <= 0 disables the bond
     
     # Smoothing mode
     feedback: "OPEN_LOOP" # Where the current speed comes from. OPEN_LOOP uses the last command sent. CLOSED_LOOP would use odometry to get measured velocity

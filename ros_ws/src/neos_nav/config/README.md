@@ -47,3 +47,6 @@ each nodes inputs and outputs
 behavious server Actions the behavior tree runs when the robot is stuck (recoveries). Distances/durations are set per call in the BT XML. Each behavior checks its motion for collisions against the local costmap before and while moving.
 
 ros2 param list /behavior_server | grep bond
+
+What it does: the lifecycle manager keeps a "bond" with each node in node_names. Each node sends a heartbeat every bond_heartbeat_period seconds. If the heartbeats stop for longer than the lifecycle manager's bond_timeout (default 4.0 s), the manager decides the node has crashed and brings all of Nav2 down safely. That's the "stops them all if one dies" behavior.
+ros2 param list /behavior_server | grep bond

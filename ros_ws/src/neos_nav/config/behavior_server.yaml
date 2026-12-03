@@ -4,7 +4,6 @@ behavior_server:
   ros__parameters:
     # Server
     cycle_frequency: 10.0 # (Hz) Rate at which behaviors run and publishes /cmd_vel
-    bond_heartbeat_period: 0.1 # (s) Heartbeat to the lifecycle manager. <= 0 disables the bond
     costmap_topic: local_costmap/costmap_raw # Raw costmap used for collision check, published by the local costmap inside controller_server (local planner)
     footprint_topic: local_costmap/published_footprint # Robot footprint (robot's 2D polygon shape) published by the local costmap for collision checking
     global_frame: odom
