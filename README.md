@@ -39,7 +39,8 @@ rviz2
 ### Run SLAM
 #### Full SLAM (mapping)
 ```
-ros2 launch neos_slam slam_toolbox.launch.py map:=true
+ros2 launch neos_slam slam_toolbox.launch.py map_mode:=true
+Specify use_sim_time:= as well
 ```
 
 #### Save the map before stopping mapping
@@ -49,7 +50,14 @@ ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGrap
 
 #### Just localization
 ```
-ros2 launch neos_slam slam_toolbox.launch.py map:=false
+ros2 launch neos_slam slam_toolbox.launch.py map_mode:=false
+Specify use_sim_time:= as well
+```
+
+### Run Nav2
+```
+ros2 launch neos_nav nav2.launch.py
+Specify use_sim_time:= as well, and could toggle autostart
 ```
 
 ## Reference Documentation

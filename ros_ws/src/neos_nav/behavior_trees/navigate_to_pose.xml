@@ -2,7 +2,7 @@
   Neos NavigateToPose behavior tree (BehaviorTree.CPP v3 format, Nav2 Humble)
 
   Runs once per goal sent to /navigate_to_pose (e.g. "2D Goal Pose" in RViz). bt_navigator loads it from the path set in
-  launch/nav2.launch.py. Goals sent as a list of poses (NavigateThroughPoses) still use Nav2's default tree.
+  launch/nav2.launch.py. Goals sent as a list of poses use navigate_through_poses.xml instead.
 
   How a BT works: it is "ticked" from the top every 10 ms (bt_loop_duration). Each node returns SUCCESS, FAILURE or RUNNING.
     Sequence / PipelineSequence : run children in order, fail if one fails
