@@ -26,7 +26,7 @@ planner_server:
       max_on_approach_iterations: 1000 # How many more iterations to reach the exact goal the search gets once it is within tolerance of the goal. <= 0 means unlimited
       max_planning_time: 2.0 # (s) Time limit for planning and smoothing combined. Fail after
       downsample_costmap: false # Plan on a lower res copy of the costmap. Faster but coarser
-      downsampling_factor: 1 # Scale fastor to downsample costmap (only if enabled). 2 means 5cm map
+      downsampling_factor: 1 # Scale factor to downsample the costmap (only if enabled). Multiplies the cell size: 2 on our 5 cm map = 10 cm cells
 
       # Built-in smoother run on every path. For paths shape because raw path is very jagged (path is like a staircase)
       smoother:

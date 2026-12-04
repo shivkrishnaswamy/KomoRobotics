@@ -9,7 +9,7 @@ bt_navigator:
     bt_loop_duration: 10 # (ms) How long each BT tick iteration lasts
     default_server_timeout: 20 # (ms) How long BT node waits for its server to answer a request. Failure otherwise
     wait_for_service_timeout: 1000 # (ms) How long BT node waits for its server to exist when the tree is loaded (applies each time tree is built). Failure otherwise
-    always_reload_bt_xml: false # Reload the XML from disk on every goal, so edits to the tree apply without
+    always_reload_bt_xml: false # Reload the XML from disk on every goal, so edits to the tree apply without restarting nav2
     
     # The blackboard is the tree's shared variable store. These must match the {names} used in the BT XML
     goal_blackboard_id: goal # Variable key NavigateToPose writes the incoming goal to ({goal} in our XML)

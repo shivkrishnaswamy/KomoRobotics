@@ -31,7 +31,7 @@ collision_monitor:
       type: "polygon" # Zone shape defined by points
       action_type: "slowdown" # Scale the command down while something is inside the zone
       points: [0.90, 0.40, 0.90, -0.40, 0.30, -0.40, 0.30, 0.40] # (m) 0.6 m deep box in front of the robot, slightly wider than it
-      slowdown_ratio: 0.4 # Scale the command down 40% while something is inside
+      slowdown_ratio: 0.4 # Scale the command down to this percentage while something is inside
       max_points: 3 # Up to this many lidar points may be in the zone before acting (filters noise)
       visualize: true # Publish the polygon so it can be shown in RViz
       polygon_pub_topic: "collision_monitor/front_slowdown" # Show in RViz as a PolygonStamped
