@@ -42,7 +42,7 @@ slam_toolbox:
     min_laser_range: 0.05     # Slightly above our lidars 3 cm min to drop near-field noise
     # Below the lidar's quoted 25 m (far points are noisier), but long enough to see aisle ends and far walls. Inside a long
     # aisle those are the only thing that tells the matcher how far along it the robot is (12 m cut them off)
-    max_laser_range: 20.0
+    max_laser_range: 15.0
 
     # ---------------- Scan matching ----------------
     # Each new scan is aligned against recent scans to correct the odometry guess of where the robot is
